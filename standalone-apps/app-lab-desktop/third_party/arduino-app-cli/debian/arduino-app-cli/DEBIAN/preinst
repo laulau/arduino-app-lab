@@ -1,0 +1,53 @@
+#!/bin/sh
+
+set -e
+
+USER_ID=1000
+GROUP_NAME="arduino"
+OTHER_GROUPS="sysupgrade docker"
+
+if ! getent group "$GROUP_NAME" >/dev/null 2>&1; then
+    addgroup "$GROUP_NAME"
+fi
+
+if ! getent passwd "$USER_ID" >/dev/null 2>&1; then
+    adduser \
+        --uid "$USER_ID" \
+        --ingroup "$GROUP_NAME" \
+        --home "/home/arduino" \
+        --shell /bin/false \
+        --disabled-password \
+        "arduino" >/dev/null
+fi
+
+username="$(getent passwd "$USER_ID" | cut -d: -f1)"
+USER_HOME="$(getent passwd "$USER_ID" | cut -d: -f6)"
+
+usermod -aG "$GROUP_NAME" "$username"
+
+for GROUP in $OTHER_GROUPS; do
+    if ! getent group "$GROUP" >/dev/null 2>&1; then
+        groupadd --system "$GROUP"
+    fi
+    usermod -aG "$GROUP" "$username"
+done
+
+# Starting with this version, the arduino-app-cli user directory is
+# no longer located at /home/arduino/.local/share/arduino-app-cli
+# Move the related file to the new location
+if [ "$1" = "upgrade" ] && [ -n "$USER_HOME" ]; then
+    LEGACY_DIR="${USER_HOME}/.local/share/arduino-app-cli"
+    mkdir -p /var/lib/arduino-app-cli
+    cp "${LEGACY_DIR}/properties.msgpack" /var/lib/arduino-app-cli || true
+    cp "${LEGACY_DIR}/bootloader_burned.flag" /var/lib/arduino-app-cli/default.app || true
+
+    DEFAULT_APP_FILE="${LEGACY_DIR}/default.app"
+    if [ -f "${DEFAULT_APP_FILE}" ]; then
+        sed -s "s|${USER_HOME}/.local/share|/var/lib|" "${DEFAULT_APP_FILE}" > /var/lib/arduino-app-cli/default.app
+    fi
+
+
+    # the examples directory changed its structure,
+    # remove it to cleanup stale files
+    rm -rf "${LEGACY_DIR}/examples"
+fi

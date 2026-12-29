@@ -1,0 +1,12 @@
+#!/bin/bash
+
+USER_ID=1000
+
+if [ -d /run/systemd/system ]; then
+  systemctl daemon-reload
+fi
+
+#LOAD_HELPER
+if [ "$1" = "purge" ]; then
+    cleanup_agent_profiles
+fi

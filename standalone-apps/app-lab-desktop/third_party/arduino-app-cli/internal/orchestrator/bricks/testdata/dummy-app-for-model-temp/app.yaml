@@ -1,0 +1,6 @@
+name: An app with a custom model
+description: An app with a custom model
+ports: []
+bricks:
+- arduino:brick-with-custom-model:
+    model: ei-model-123-1

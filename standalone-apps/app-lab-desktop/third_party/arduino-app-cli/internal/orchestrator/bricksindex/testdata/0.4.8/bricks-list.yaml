@@ -1,0 +1,14 @@
+bricks:
+- id: arduino:a-good-brick
+  name: A Good Brick
+  description: "This is a good brick that does good things."
+  ports:
+     - 6000
+- id: arduino:another-good-brick
+  name: Another Good Brick
+  description: "This is another good brick that does even better things."
+  supported_boards:
+     - foo-board
+- id: arduino:a-good-brick-by-platform
+  name: A Good Brick that is only good for some platforms
+  description: "This is a good brick that does good things but for a specific platform."

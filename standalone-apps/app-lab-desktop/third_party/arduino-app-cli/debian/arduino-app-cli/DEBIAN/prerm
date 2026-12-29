@@ -1,0 +1,4 @@
+#!/bin/sh
+
+systemctl disable arduino-app-cli
+systemctl disable arduino-avahi-serial.service
