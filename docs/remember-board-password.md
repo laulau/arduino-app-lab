@@ -3,6 +3,8 @@
 Unofficial modification of Arduino App Lab 0.13.0, related to arduino/arduino-app-lab#69.
 Not affiliated with or endorsed by Arduino.
 
+![Login window with the "Remember password" box](images/remember-board-password.png)
+
 ## What it does
 
 - Adds an option to remember the Linux password of a board connected over the network.
