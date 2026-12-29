@@ -71,6 +71,10 @@ export const MockBoardService: BoardService = {
     boardName = found.name;
   },
 
+  async hasSavedPassword(_boardSerial: string): Promise<boolean> {
+    return false;
+  },
+
   async getBoardName(): Promise<string> {
     return boardName;
   },

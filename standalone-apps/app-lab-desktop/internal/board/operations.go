@@ -1,6 +1,7 @@
 package board
 
 import (
+	"app-lab-desktop/internal/savedlogin"
 	"context"
 	"errors"
 	"fmt"
@@ -73,7 +74,7 @@ func GetSbcBoard(ctx context.Context) (*Board, error) {
 	}
 
 	b := boards[0]
-	if err := b.EstablishConnection(ctx, ""); err != nil {
+	if err := b.EstablishConnection(ctx, "", savedlogin.Options{}); err != nil {
 		return nil, fmt.Errorf("failed to establish local connection: %w", err)
 	}
 	return b, nil

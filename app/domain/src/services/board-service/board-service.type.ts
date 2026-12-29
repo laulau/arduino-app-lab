@@ -1,5 +1,6 @@
 import {
   Board,
+  BoardLoginOptions,
   HwList,
   HwStatus,
   KeyboardLayout,
@@ -8,7 +9,13 @@ import {
 export interface BoardService {
   isBoard(): Promise<boolean>;
   getBoards(): Promise<Board[]>;
-  selectBoard(boardId: string, password?: string): Promise<void>;
+  // With no password, the saved one is used (network boards only).
+  selectBoard(
+    boardId: string,
+    password?: string,
+    login?: BoardLoginOptions,
+  ): Promise<void>;
+  hasSavedPassword(boardId: string): Promise<boolean>;
   getBoardName(): Promise<string>;
   setBoardName(boardName: string): Promise<void>;
   getKeyboardLayout(): Promise<string>;

@@ -17,6 +17,7 @@ import (
 	"app-lab-desktop/internal/flasher"
 	"app-lab-desktop/internal/fs/watcher"
 	"app-lab-desktop/internal/notices"
+	"app-lab-desktop/internal/savedlogin"
 	"app-lab-desktop/internal/update"
 
 	"github.com/arduino/arduino-app-cli/pkg/board/remote"
@@ -161,10 +162,10 @@ func (a *App) detectBoards() ([]*board.Board, error) {
 	return boards, nil
 }
 
-func (a *App) selectBoard(serial string, password string) error {
+func (a *App) selectBoard(serial string, password string, opts savedlogin.Options) error {
 	for _, b := range a.detectedBoards {
 		if b.Info.Serial == serial {
-			if err := b.EstablishConnection(a.ctx(), password); err != nil {
+			if err := b.EstablishConnection(a.ctx(), password, opts); err != nil {
 				return fmt.Errorf("failed to select board: %w", err)
 			}
 			// The agent is bound to one board — its prompt describes it and its mirrors hold that board's files — so

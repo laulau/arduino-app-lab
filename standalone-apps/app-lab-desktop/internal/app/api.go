@@ -26,6 +26,7 @@ import (
 	"app-lab-desktop/internal/lsp"
 	"app-lab-desktop/internal/network"
 	"app-lab-desktop/internal/network/wifi"
+	"app-lab-desktop/internal/savedlogin"
 	"app-lab-desktop/internal/terminal"
 	"app-lab-desktop/internal/update"
 )
@@ -130,7 +131,17 @@ func (a *App) GetBoardList() ([]*board.Board, error) {
 }
 
 func (a *App) SelectBoard(serial string, password string) error {
-	return a.selectBoard(serial, password)
+	return a.selectBoard(serial, password, savedlogin.Options{})
+}
+
+// Saved board passwords, for network boards. An empty password makes SelectBoard
+// use the saved one.
+func (a *App) SelectBoardWithLogin(serial string, password string, opts savedlogin.Options) error {
+	return a.selectBoard(serial, password, opts)
+}
+
+func (a *App) HasSavedPassword(serial string) bool {
+	return savedlogin.New().HasSaved(serial)
 }
 
 // Board name management

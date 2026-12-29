@@ -15,6 +15,7 @@ import {fs} from '../models';
 import {httpclient} from '../models';
 import {arduinoapps} from '../models';
 import {airuntime} from '../models';
+import {savedlogin} from '../models';
 import {lsp} from '../models';
 
 export function AgentAuthMethods():Promise<Array<agent.AuthMethod>>;
@@ -191,6 +192,8 @@ export function GetTitle():Promise<string>;
 
 export function HandleSecondInstanceLaunch(arg1:options.SecondInstanceData):Promise<void>;
 
+export function HasSavedPassword(arg1:string):Promise<boolean>;
+
 export function HwAvailable():Promise<boolean>;
 
 export function HwDisable(arg1:string,arg2:string):Promise<void>;
@@ -282,6 +285,8 @@ export function SearchInApp(arg1:string,arg2:string,arg3:fs.SearchOptions):Promi
 export function SelectAppDialog():Promise<string>;
 
 export function SelectBoard(arg1:string,arg2:string):Promise<void>;
+
+export function SelectBoardWithLogin(arg1:string,arg2:string,arg3:savedlogin.Options):Promise<void>;
 
 export function SelectFilesDialog(arg1:string):Promise<Array<string>>;
 

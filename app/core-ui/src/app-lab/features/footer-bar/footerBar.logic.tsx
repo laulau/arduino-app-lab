@@ -106,6 +106,7 @@ export const createUseFooterBarLogic = function (
       onConnPswSubmit,
       isConnectingToBoard,
       connToBoardError,
+      savedLogin,
     } = boardsProps;
 
     const linuxCredentialsDialog: LinuxCredentialsDialogLogic = () => ({
@@ -117,6 +118,7 @@ export const createUseFooterBarLogic = function (
       onCancel: onConnPswCancel,
       isLoading: isConnectingToBoard,
       error: connToBoardError,
+      savedLogin,
     });
 
     const { onOpenTerminal, terminalError } = useTerminal();

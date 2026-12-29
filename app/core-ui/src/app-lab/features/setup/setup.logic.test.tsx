@@ -86,6 +86,7 @@ const createMockBoardsProps = (): {
   showBoardConnPswPrompt: boolean;
   onConnPswCancel: () => void;
   onConnPswSubmit: (password: string) => Promise<void>;
+  savedLogin: { canRemember: boolean; hasSaved: boolean };
   isConnectingToBoard: boolean;
   connToBoardError: string | undefined;
   connToBoardCompleted: boolean;
@@ -103,6 +104,7 @@ const createMockBoardsProps = (): {
   showBoardConnPswPrompt: showBoardConnPswPromptMock,
   onConnPswCancel: onConnPswCancelMock as () => void,
   onConnPswSubmit: onConnPswSubmitMock as (password: string) => Promise<void>,
+  savedLogin: { canRemember: false, hasSaved: false },
   isConnectingToBoard: isConnectingToBoardMock,
   connToBoardError: connToBoardErrorMock,
   connToBoardCompleted: connToBoardCompletedMock,

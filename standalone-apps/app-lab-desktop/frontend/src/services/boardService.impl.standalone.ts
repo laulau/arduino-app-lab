@@ -1,5 +1,6 @@
 import { BoardService } from '@cloud-editor-mono/domain/src/services/services-by-app/app-lab';
 import {
+  BoardLoginOptions,
   HwError,
   HwErrorCode,
   HwList as HwListType,
@@ -21,6 +22,7 @@ import {
   GetLinuxDistribution,
   GetNetworkModeStatus,
   GetOSImageVersion,
+  HasSavedPassword,
   HwAvailable,
   HwDisable,
   HwEnable,
@@ -34,6 +36,7 @@ import {
   OpenBoardTerminal,
   RebootBoard,
   SelectBoard,
+  SelectBoardWithLogin,
   SetBoardName,
   SetKeyboardLayout,
   SetUserPassword,
@@ -71,9 +74,18 @@ export const getBoards: BoardService['getBoards'] = async function () {
 export const selectBoard: BoardService['selectBoard'] = async function (
   boardId: string,
   password?: string,
+  login?: BoardLoginOptions,
 ) {
+  if (login) {
+    return SelectBoardWithLogin(boardId, password || '', login);
+  }
   return SelectBoard(boardId, password || '');
 };
+
+export const hasSavedPassword: BoardService['hasSavedPassword'] =
+  async function (boardId: string) {
+    return HasSavedPassword(boardId);
+  };
 
 export const getBoardName: BoardService['getBoardName'] = async function () {
   try {

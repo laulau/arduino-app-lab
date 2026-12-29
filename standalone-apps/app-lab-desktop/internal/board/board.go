@@ -2,6 +2,7 @@ package board
 
 import (
 	"app-lab-desktop/internal/boardsession"
+	"app-lab-desktop/internal/savedlogin"
 	"app-lab-desktop/internal/tunnel"
 	"bufio"
 	"context"
@@ -10,13 +11,16 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/arduino/arduino-app-cli/pkg/board"
 	"github.com/arduino/arduino-app-cli/pkg/board/remote"
+	sshremote "github.com/arduino/arduino-app-cli/pkg/board/remote/ssh"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
+	"golang.org/x/crypto/ssh"
 )
 
 const (
@@ -146,7 +150,7 @@ func (b *Board) CloseTunnels(ctx context.Context) {
 	b.tunnels = nil
 }
 
-func (b *Board) EstablishConnection(ctx context.Context, optPassword string) error {
+func (b *Board) EstablishConnection(ctx context.Context, optPassword string, opts savedlogin.Options) error {
 	apiBoard := b.Info.ToApiBoard()
 	var conn remote.RemoteConn
 	// The selected board holds the previous tunnels and closes them with its connection.
@@ -175,10 +179,10 @@ func (b *Board) EstablishConnection(ctx context.Context, optPassword string) err
 
 	case board.NetworkProtocol:
 		var err error
-		if optPassword == "" {
-			return fmt.Errorf("password is required to connect to network protocol board")
-		}
-		conn, err = apiBoard.GetConnection(optPassword)
+		var commit func() error
+		// The serial number is the one the board advertises: without it nothing is
+		// saved or read, and an empty password is refused.
+		conn, commit, err = savedlogin.New().Connect(apiBoard.Serial, optPassword, opts, networkDialer(apiBoard.Address))
 		if err != nil {
 			return fmt.Errorf("failed to connect to board: %w", err)
 		}
@@ -189,6 +193,10 @@ func (b *Board) EstablishConnection(ctx context.Context, optPassword string) err
 		}
 		if _, err := b.StartTunnel(ctx, conn, cloudConnectorTunnelTag, boardCloudConnectorPort); err != nil {
 			runtime.LogErrorf(ctx, "failed to start tunnel: %v", err)
+		}
+		if err := commit(); err != nil {
+			// The board is connected: the password is only asked again next time.
+			runtime.LogErrorf(ctx, "failed to save the board login: %v", err)
 		}
 
 	case board.LocalProtocol:
@@ -204,6 +212,18 @@ func (b *Board) EstablishConnection(ctx context.Context, optPassword string) err
 
 	b.Conn = conn
 	return nil
+}
+
+// networkDialer opens the same SSH connection as board.Board.GetConnection, with
+// a check of the board's host key.
+func networkDialer(address string) savedlogin.Dialer {
+	return func(password string, hostKey ssh.HostKeyCallback) (remote.RemoteConn, error) {
+		conn, err := sshremote.FromHostWithHostKey("arduino", password, net.JoinHostPort(address, "22"), hostKey)
+		if err != nil {
+			return nil, err
+		}
+		return conn, nil
+	}
 }
 
 // Detach moves the connection and the tunnels to the returned board, and leaves b on NoopConn.

@@ -1,4 +1,5 @@
 import type { NullableRef } from '../../../common/react';
+import { BoardLoginOptions, SavedLoginState } from '../../../dialogs';
 import { UseArduinoAccountLogic } from '../account';
 import { BoardItem } from '../board-section';
 import { UseNetworkLogic } from '../network';
@@ -93,7 +94,11 @@ export type UseSetupLogic = () => {
   contentLogicMap?: SetupContentLogicMap;
   showBoardConnPswPrompt: boolean;
   onConnPswCancel: () => void;
-  onConnPswSubmit: (password: string) => Promise<void>;
+  onConnPswSubmit: (
+    password: string,
+    login?: BoardLoginOptions,
+  ) => Promise<void>;
+  savedLogin?: SavedLoginState;
   isBoardConnectingOrChecking: boolean;
   connToBoardError?: string;
   showConfirmButton?: boolean;

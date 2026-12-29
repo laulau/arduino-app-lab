@@ -78,13 +78,25 @@ func WithSessionWait(d time.Duration) Option {
 }
 
 func FromHost(user, password, address string, opts ...Option) (*SSHConnection, error) {
+	// TODO: audit the security of this setting
+	return FromHostWithHostKey(user, password, address, ssh.InsecureIgnoreHostKey(), opts...) // nolint:gosec
+}
+
+// FromHostWithHostKey is FromHost with a check of the board's host key. The
+// check runs during the key exchange, before authentication: when it returns an
+// error, the password is never sent, and that error is wrapped in the result.
+func FromHostWithHostKey(user, password, address string, hostKey ssh.HostKeyCallback, opts ...Option) (*SSHConnection, error) {
+	if hostKey == nil {
+		return nil, errors.New("a host key callback is required")
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	board := slog.String("board", address)
 
 	client, err := func() (*ssh.Client, error) {
 		tcp, err := net.Dial("tcp", address)
 		if err != nil {
-			return nil, err
+			// Never an authentication failure, whatever the system calls it.
+			return nil, &dialError{err}
 		}
 		const silence = 5 * time.Second
 		kick := &kickConn{Conn: tcp, timeout: silence, timer: time.AfterFunc(silence, func() {
@@ -102,8 +114,7 @@ func FromHost(user, password, address string, opts ...Option) (*SSHConnection, e
 			Auth: []ssh.AuthMethod{
 				ssh.Password(password),
 			},
-			// TODO: audit the security of this setting
-			HostKeyCallback: ssh.InsecureIgnoreHostKey(), // nolint:gosec
+			HostKeyCallback: hostKey,
 		})
 		if err != nil {
 			return nil, err
@@ -114,10 +125,13 @@ func FromHost(user, password, address string, opts ...Option) (*SSHConnection, e
 	}()
 	if err != nil {
 		cancel()
+		// Only a board that was offered the password and refused it: callers
+		// erase a saved password on this error.
 		msg := err.Error()
-		if strings.Contains(msg, "unable to authenticate") ||
-			strings.Contains(msg, "no supported methods remain") ||
-			strings.Contains(msg, "permission denied") {
+		var dialErr *dialError
+		if !errors.As(err, &dialErr) &&
+			strings.Contains(msg, "ssh: unable to authenticate") &&
+			strings.Contains(msg, "password") {
 			return nil, ErrAuthFailed
 		}
 		return nil, fmt.Errorf("failed to dial SSH: %w", err)
@@ -131,6 +145,11 @@ func FromHost(user, password, address string, opts ...Option) (*SSHConnection, e
 	go conn.keepalive()
 	return conn, nil
 }
+
+type dialError struct{ err error }
+
+func (e *dialError) Error() string { return e.err.Error() }
+func (e *dialError) Unwrap() error { return e.err }
 
 // Done closes when the board closes the connection, or sends no byte for 5s. The
 // keepalive makes an idle board answer every second, and each byte read resets the timer.

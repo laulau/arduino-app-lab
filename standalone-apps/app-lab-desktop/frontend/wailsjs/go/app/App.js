@@ -350,6 +350,10 @@ export function HandleSecondInstanceLaunch(arg1) {
   return window['go']['app']['App']['HandleSecondInstanceLaunch'](arg1);
 }
 
+export function HasSavedPassword(arg1) {
+  return window['go']['app']['App']['HasSavedPassword'](arg1);
+}
+
 export function HwAvailable() {
   return window['go']['app']['App']['HwAvailable']();
 }
@@ -532,6 +536,10 @@ export function SelectAppDialog() {
 
 export function SelectBoard(arg1, arg2) {
   return window['go']['app']['App']['SelectBoard'](arg1, arg2);
+}
+
+export function SelectBoardWithLogin(arg1, arg2, arg3) {
+  return window['go']['app']['App']['SelectBoardWithLogin'](arg1, arg2, arg3);
 }
 
 export function SelectFilesDialog(arg1) {

@@ -1338,3 +1338,22 @@ export namespace options {
 
 }
 
+export namespace savedlogin {
+	
+	export class Options {
+	    remember: boolean;
+	    trustedHostKey: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Options(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.remember = source["remember"];
+	        this.trustedHostKey = source["trustedHostKey"];
+	    }
+	}
+
+}
+

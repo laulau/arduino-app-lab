@@ -13,8 +13,10 @@ import {
 } from 'react';
 
 import {
+  BoardLoginOptions,
   LinuxCredentialsDialog,
   LinuxCredentialsDialogLogic,
+  SavedLoginState,
 } from '../../../../dialogs';
 import { useI18n } from '../../../../i18n/useI18n';
 import { Large, Small, XSmall } from '../../../../typography';
@@ -43,7 +45,11 @@ interface WelcomeProps {
   isAutoSelectingBoard?: boolean;
   showBoardConnPswPrompt: boolean;
   onConnPswCancel: () => void;
-  onConnPswSubmit: (password: string) => Promise<void>;
+  onConnPswSubmit: (
+    password: string,
+    login?: BoardLoginOptions,
+  ) => Promise<void>;
+  savedLogin?: SavedLoginState;
   isBoardConnectingOrChecking: boolean;
   connToBoardError?: string;
   selectedBoard?: Board;
@@ -70,6 +76,7 @@ const Welcome: React.FC<WelcomeProps> = (props: WelcomeProps) => {
     showBoardConnPswPrompt,
     onConnPswCancel,
     onConnPswSubmit,
+    savedLogin,
     isBoardConnectingOrChecking,
     connToBoardError,
     selectedBoard,
@@ -245,6 +252,7 @@ const Welcome: React.FC<WelcomeProps> = (props: WelcomeProps) => {
     onCancel: closePasswordPrompt,
     isLoading: isBoardConnectingOrChecking,
     error: connToBoardError,
+    savedLogin,
   });
 
   const handleSelectBoard = useCallback(

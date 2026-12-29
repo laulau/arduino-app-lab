@@ -1,6 +1,10 @@
 import { AppDetailedInfo } from '@cloud-editor-mono/infrastructure';
 
-import { LinuxCredentialsDialogLogic } from '../../../dialogs';
+import {
+  BoardLoginOptions,
+  LinuxCredentialsDialogLogic,
+  SavedLoginState,
+} from '../../../dialogs';
 import { LspId, LspState } from '../../shared';
 import { BoardItem } from '../board-section';
 import { Action, ActionStatus } from '../runtime-actions';
@@ -95,7 +99,11 @@ export type FooterBarLogic = () => {
   autoSelectBoard: (boardId: string) => Promise<void>;
   showBoardConnPswPrompt: boolean;
   onConnPswCancel: () => void;
-  onConnPswSubmit: (password: string) => Promise<void>;
+  onConnPswSubmit: (
+    password: string,
+    login?: BoardLoginOptions,
+  ) => Promise<void>;
+  savedLogin?: SavedLoginState;
   isConnectingToBoard: boolean;
   connToBoardError?: string;
   linuxCredentialsDialog: LinuxCredentialsDialogLogic;

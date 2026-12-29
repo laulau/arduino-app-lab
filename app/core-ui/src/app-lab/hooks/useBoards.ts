@@ -3,12 +3,17 @@ import {
   boardNeedsImageUpdate,
   eventsOn,
   getBoards,
+  hasSavedPassword,
   reloadApp,
   selectBoard as apiSelectBoard,
 } from '@cloud-editor-mono/domain/src/services/services-by-app/app-lab';
-import { Board } from '@cloud-editor-mono/ui-components/lib/components-by-app/app-lab';
+import {
+  Board,
+  BoardLoginOptions,
+  SavedLoginState,
+} from '@cloud-editor-mono/ui-components/lib/components-by-app/app-lab';
 import { useQuery } from '@tanstack/react-query';
-import { useCallback, useEffect, useReducer, useState } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 
 import {
@@ -49,7 +54,11 @@ export type UseBoards = () => {
   couldNotAutoSelectBoard: boolean;
   showBoardConnPswPrompt: boolean;
   onConnPswCancel: () => void;
-  onConnPswSubmit: (password: string) => Promise<void>;
+  onConnPswSubmit: (
+    password: string,
+    login?: BoardLoginOptions,
+  ) => Promise<void>;
+  savedLogin: SavedLoginState;
   isConnectingToBoard: boolean;
   connToBoardError?: string;
   connToBoardCompleted: boolean;
@@ -199,7 +208,38 @@ const withTimeout = async <T>(p: Promise<T>, timeoutMs: number): Promise<T> => {
 const isAuthFailed = (err: unknown): boolean =>
   Boolean((err as { isSSHErrorAuthFailed?: boolean })?.isSSHErrorAuthFailed);
 
+// Coded errors of the Go side arrive as a JSON message.
+const codedError = (
+  err: unknown,
+): { code?: string; savedFingerprint?: string; fingerprint?: string } => {
+  const text = err instanceof Error ? err.message : err;
+  try {
+    return JSON.parse(String(text)) ?? {};
+  } catch {
+    return {};
+  }
+};
+
+const connectionErrorMessage = (err: unknown): string => {
+  if (isAuthFailed(err)) return 'Password is not correct. Please try again.';
+  switch (codedError(err).code) {
+    case 'SAVED_PASSWORD_REFUSED':
+      return 'The saved password was refused and has been erased. Please type it again.';
+    case 'HOST_KEY_CHANGED':
+      return 'The SSH key of the board has changed.';
+  }
+  return err instanceof Error && err.message === 'CONNECTION_TIMEOUT'
+    ? 'Connection timeout. Check network connection and try again.'
+    : 'An error occurred while connecting to the board.';
+};
+
 export const useBoards: UseBoards = () => {
+  const [hasSaved, setHasSaved] = useState(false);
+  const [changedHostKey, setChangedHostKey] =
+    useState<SavedLoginState['changedHostKey']>();
+  // The prompt waits for this answer, to open already filled in.
+  const [isCheckingSaved, setIsCheckingSaved] = useState(false);
+  const lastSelectedSerial = useRef('');
   const { updateLastConnection } = useBoardSerialTracker();
   const {
     boardIsFlashing,
@@ -300,12 +340,18 @@ export const useBoards: UseBoards = () => {
   }, [selectedConnectedBoard, setNeedsImageUpdate, needsImageUpdate]);
 
   const connectToBoard = useCallback(
-    async (board: Board, password?: string): Promise<void> => {
+    async (
+      board: Board,
+      password?: string,
+      login?: BoardLoginOptions,
+    ): Promise<void> => {
       dispatch({ type: 'START_BOARD_CONN' });
 
       try {
         await withTimeout(
-          apiSelectBoard(board.serial, password),
+          login
+            ? apiSelectBoard(board.serial, password, login)
+            : apiSelectBoard(board.serial, password),
           CONNECT_TIMEOUT_MS,
         );
 
@@ -322,12 +368,17 @@ export const useBoards: UseBoards = () => {
           del(PREVIOUS_BOARD_SERIALS);
         }
       } catch (err) {
-        const msg = isAuthFailed(err)
-          ? 'Password is not correct. Please try again.'
-          : err instanceof Error && err.message === 'CONNECTION_TIMEOUT'
-          ? 'Connection timeout. Check network connection and try again.'
-          : 'An error occurred while connecting to the board.';
-        dispatch({ type: 'BOARD_CONN_ERROR', payload: msg });
+        const { code, savedFingerprint, fingerprint } = codedError(err);
+        if (code === 'HOST_KEY_CHANGED' && savedFingerprint && fingerprint) {
+          setChangedHostKey({ savedFingerprint, fingerprint });
+        }
+        if (code === 'SAVED_PASSWORD_REFUSED') {
+          setHasSaved(false);
+        }
+        dispatch({
+          type: 'BOARD_CONN_ERROR',
+          payload: connectionErrorMessage(err),
+        });
 
         console.error('Failed to select board', err);
         // Reset auto-selection state on connection error to prevent infinite loader
@@ -389,8 +440,24 @@ export const useBoards: UseBoards = () => {
         await set(PREVIOUS_BOARD_SERIALS, boardSerialsToSave);
       }
 
-      // For network boards, don't connect directly - let the password prompt handle it
+      // Don't connect to a network board directly: the password prompt handles
+      // it, even with a saved password, so the user can change it or cancel.
+      // A board with no serial has none saved.
       if (board.connectionType === 'Network') {
+        setHasSaved(false);
+        setChangedHostKey(undefined);
+        lastSelectedSerial.current = board.serial;
+        if (!board.serial) {
+          setIsCheckingSaved(false);
+          return;
+        }
+        setIsCheckingSaved(true);
+        const saved = await hasSavedPassword(board.serial).catch(() => false);
+        // Another board may have been picked meanwhile.
+        if (lastSelectedSerial.current === board.serial) {
+          setHasSaved(saved);
+          setIsCheckingSaved(false);
+        }
         return;
       }
 
@@ -424,26 +491,17 @@ export const useBoards: UseBoards = () => {
   );
 
   const handleBoardConnectionWithPassword = useCallback(
-    async (password: string) => {
+    async (password: string, login?: BoardLoginOptions) => {
       if (!selectedBoard) {
         console.error('No board selected for password submission');
         return;
       }
 
       try {
-        await connectToBoard(selectedBoard, password);
+        await connectToBoard(selectedBoard, password, login);
         updateLastConnection(selectedBoard.serial);
-      } catch (error) {
-        let errorMessage;
-        if (
-          (error as { isSSHErrorAuthFailed?: boolean }).isSSHErrorAuthFailed
-        ) {
-          errorMessage = 'Password is not correct. Please try again.';
-        } else {
-          console.error('Error selecting board:', error);
-          errorMessage = 'An error occurred while connecting to the board.';
-        }
-        dispatch({ type: 'BOARD_CONN_ERROR', payload: errorMessage });
+      } catch {
+        // connectToBoard has logged the error and put it in the prompt.
       }
     },
     [connectToBoard, selectedBoard, updateLastConnection],
@@ -663,9 +721,20 @@ export const useBoards: UseBoards = () => {
     couldNotAutoSelectBoard,
     showBoardConnPswPrompt:
       selectedBoard?.connectionType === 'Network' &&
+      !isCheckingSaved &&
       boardStatus !== 'conn-and-selection-done',
     onConnPswCancel,
     onConnPswSubmit: handleBoardConnectionWithPassword,
+    savedLogin: {
+      canRemember: !!selectedBoard?.serial,
+      hasSaved,
+      boardLabel: selectedBoard
+        ? [selectedBoard.name, selectedBoard.address]
+            .filter(Boolean)
+            .join(' – ')
+        : undefined,
+      changedHostKey,
+    },
     isConnectingToBoard: boardStatus === 'conn-started',
     connToBoardError: boardStatus === 'conn-error' ? boardError : undefined,
     connToBoardCompleted: boardStatus === 'conn-and-selection-done',
